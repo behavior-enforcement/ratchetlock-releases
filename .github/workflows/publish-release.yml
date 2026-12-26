@@ -31,6 +31,16 @@ on:
         required: false
         default: true
         type: boolean
+      staging_tag:
+        description: "Optional draft release tag in this repo to copy verified assets from, then delete after publishing"
+        required: false
+        default: ""
+        type: string
+      expected_sha256_json:
+        description: "Optional JSON object mapping asset filename -> expected 64-char SHA-256 when using staging_tag"
+        required: false
+        default: ""
+        type: string
       asset_manifest_json:
         description: "Optional JSON array of {name, url, sha256} assets to verify and attach as github-actions[bot]"
         required: false
@@ -51,14 +61,50 @@ jobs:
         id: prep
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_NOTES: ${{ inputs.notes }}
+          STAGING_TAG: ${{ inputs.staging_tag }}
+          EXPECTED_SHA256_JSON: ${{ inputs.expected_sha256_json }}
           ASSET_MANIFEST_JSON: ${{ inputs.asset_manifest_json }}
         run: |
           set -euo pipefail
           mkdir -p dist
           printf '%s\n' "$RELEASE_NOTES" > release_notes.md
 
-          if [ -n "$ASSET_MANIFEST_JSON" ]; then
+          if [ -n "$STAGING_TAG" ]; then
+            gh release download "$STAGING_TAG" -D dist
+            python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+
+          expected_map = json.loads(os.environ.get("EXPECTED_SHA256_JSON") or "{}")
+          dist = pathlib.Path("dist")
+          checksum_lines = []
+          found_files = sorted(p for p in dist.iterdir() if p.is_file() and p.name != "SHA256SUMS.txt")
+          if not found_files:
+              raise SystemExit("No files downloaded from staging_tag")
+          for p in found_files:
+              h = hashlib.sha256()
+              with p.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              actual = h.hexdigest().lower()
+              if expected_map:
+                  if p.name not in expected_map:
+                      raise SystemExit(f"Unexpected asset in staging_tag: {p.name}")
+                  exp = str(expected_map[p.name]).strip().lower()
+                  if actual != exp:
+                      raise SystemExit(f"SHA-256 mismatch for {p.name}: expected {exp}, got {actual}")
+              checksum_lines.append(f"{actual}  {p.name}")
+          if expected_map:
+              missing = set(expected_map.keys()) - {p.name for p in found_files}
+              if missing:
+                  raise SystemExit(f"Missing expected assets from staging_tag: {sorted(missing)}")
+          (dist / "SHA256SUMS.txt").write_text("\n".join(checksum_lines) + "\n", encoding="utf-8")
+          PY
+          elif [ -n "$ASSET_MANIFEST_JSON" ]; then
             python3 - <<'PY'
           import hashlib
           import json
@@ -103,6 +149,7 @@ jobs:
           IS_DRAFT: ${{ inputs.draft }}
           IS_PRERELEASE: ${{ inputs.prerelease }}
           MAKE_LATEST: ${{ inputs.make_latest }}
+          STAGING_TAG: ${{ inputs.staging_tag }}
         run: |
           set -euo pipefail
 
@@ -142,4 +189,8 @@ jobs:
             else
               gh release create "$TAG" "${args[@]}"
             fi
+          fi
+
+          if [ -n "$STAGING_TAG" ] && [ "$STAGING_TAG" != "$TAG" ]; then
+            gh release delete "$STAGING_TAG" --yes --cleanup-tag || true
           fi
