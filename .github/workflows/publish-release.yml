@@ -1,0 +1,145 @@
+name: Publish Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        type: string
+      release_name:
+        description: "Release title (e.g. RatchetLock v1.0.0)"
+        required: true
+        type: string
+      notes:
+        description: "Release notes (Markdown)"
+        required: false
+        default: ""
+        type: string
+      draft:
+        description: "Create or keep release as draft"
+        required: false
+        default: true
+        type: boolean
+      prerelease:
+        description: "Mark as prerelease"
+        required: false
+        default: false
+        type: boolean
+      make_latest:
+        description: "Mark as latest release"
+        required: false
+        default: true
+        type: boolean
+      asset_manifest_json:
+        description: "Optional JSON array of {name, url, sha256} assets to verify and attach as github-actions[bot]"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare release notes and verified assets
+        id: prep
+        shell: bash
+        env:
+          RELEASE_NOTES: ${{ inputs.notes }}
+          ASSET_MANIFEST_JSON: ${{ inputs.asset_manifest_json }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          printf '%s\n' "$RELEASE_NOTES" > release_notes.md
+
+          if [ -n "$ASSET_MANIFEST_JSON" ]; then
+            python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import urllib.request
+
+          manifest = json.loads(os.environ["ASSET_MANIFEST_JSON"])
+          if not isinstance(manifest, list):
+              raise SystemExit("asset_manifest_json must be a JSON array")
+
+          dist = pathlib.Path("dist")
+          checksum_lines = []
+          for entry in manifest:
+              name = entry["name"]
+              url = entry["url"]
+              expected = entry["sha256"].strip().lower()
+              if "/" in name or "\\" in name or name in ("", ".", ".."):
+                  raise SystemExit(f"Invalid asset name: {name}")
+              dest = dist / name
+              urllib.request.urlretrieve(url, dest)
+              h = hashlib.sha256()
+              with dest.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              actual = h.hexdigest().lower()
+              if actual != expected:
+                  raise SystemExit(f"SHA-256 mismatch for {name}: expected {expected}, got {actual}")
+              checksum_lines.append(f"{actual}  {name}")
+
+          if checksum_lines:
+              (dist / "SHA256SUMS.txt").write_text("\n".join(checksum_lines) + "\n", encoding="utf-8")
+          PY
+          fi
+
+      - name: Create or update GitHub Release as github-actions[bot]
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          RELEASE_NAME: ${{ inputs.release_name }}
+          IS_DRAFT: ${{ inputs.draft }}
+          IS_PRERELEASE: ${{ inputs.prerelease }}
+          MAKE_LATEST: ${{ inputs.make_latest }}
+        run: |
+          set -euo pipefail
+
+          args=(--title "$RELEASE_NAME" --notes-file release_notes.md)
+          if [ "$IS_DRAFT" = "true" ]; then
+            args+=(--draft)
+          fi
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          if [ "$IS_DRAFT" != "true" ]; then
+            args+=(--latest="$MAKE_LATEST")
+          fi
+
+          shopt -s nullglob
+          assets=(dist/*)
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            edit_args=(--title "$RELEASE_NAME" --notes-file release_notes.md)
+            if [ "$IS_DRAFT" = "true" ]; then
+              edit_args+=(--draft=true)
+            else
+              edit_args+=(--draft=false --latest="$MAKE_LATEST")
+            fi
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              edit_args+=(--prerelease=true)
+            else
+              edit_args+=(--prerelease=false)
+            fi
+            gh release edit "$TAG" "${edit_args[@]}"
+            if [ ${#assets[@]} -gt 0 ]; then
+              gh release upload "$TAG" "${assets[@]}" --clobber
+            fi
+          else
+            if [ ${#assets[@]} -gt 0 ]; then
+              gh release create "$TAG" "${assets[@]}" "${args[@]}"
+            else
+              gh release create "$TAG" "${args[@]}"
+            fi
+          fi
