@@ -34,6 +34,10 @@ Most app and website blockers fail in four predictable ways:
 ## Links & Legal
 - **Official Website & Guides (EN / JA / KO / ES / DE)**: https://behaviorenforcement.com
 - **Comparison Matrix**: https://behaviorenforcement.com/en/guides/strict-app-blocker-comparison/
+- **Study & Focus Guide (EN / JA)**: https://behaviorenforcement.com/en/guides/study-phone-blocker-guide/ | https://behaviorenforcement.com/ja/guides/study-phone-blocker-guide/
+- **Digital Detox Bypass Comparison (EN / JA)**: https://behaviorenforcement.com/en/guides/digital-detox-app-bypass-comparison/ | https://behaviorenforcement.com/ja/guides/digital-detox-app-bypass-comparison/
+- **Screen Time Self-Bypass Fix (EN / JA)**: https://behaviorenforcement.com/en/guides/screen-time-self-bypass-fix/ | https://behaviorenforcement.com/ja/guides/screen-time-self-bypass-fix/
+- **Late-Night YouTube & SNS Blocking (EN / JA)**: https://behaviorenforcement.com/en/guides/block-youtube-sns-pc-phone-night/ | https://behaviorenforcement.com/ja/guides/block-youtube-sns-pc-phone-night/
 - **Privacy Policy**: https://behaviorenforcement.com/privacy/
 - **Terms of Service**: https://behaviorenforcement.com/terms/
 - **Support**: info@behaviorenforcement.com
@@ -48,3 +52,7 @@ Most app and website blockers fail in four predictable ways:
 - **料金**: 初回公開版は課金機能を含まず無料で利用できます（今後のアップデートで買い切りやサブスクリプション等の有料プランを提供予定です）。
 - **最新ダウンロードと SHA-256 検証**: [GitHub Releases 最新版](https://github.com/behavior-enforcement/ratchetlock-releases/releases/latest)
 - **公式サイトと解説ガイド**: https://behaviorenforcement.com/ja/
+- **勉強中のスマホ制限アプリ比較**: https://behaviorenforcement.com/ja/guides/study-phone-blocker-guide/
+- **デジタルデトックス徹底比較（8 つの抜け道検証）**: https://behaviorenforcement.com/ja/guides/digital-detox-app-bypass-comparison/
+- **スクリーンタイムを自分で解除してしまう対策**: https://behaviorenforcement.com/ja/guides/screen-time-self-bypass-fix/
+- **深夜の YouTube と SNS を PC とスマホ両方から遮断する方法**: https://behaviorenforcement.com/ja/guides/block-youtube-sns-pc-phone-night/
